@@ -1,5 +1,5 @@
 """How a net dreams a screen, in numpy. The net itself is asked for from outside: `dream` and `doubt` are generators that yield what they want to know,
-(see, net, characters, colours) or (say, net, what it saw, colours), and are sent the answer. On this computer onnxruntime answers (`run`); in a web page
+(see, net, characters, colours) or (say, net, what it saw, colours, cells), and are sent the answer. On this computer onnxruntime answers (`run`); in a web page
 onnxruntime-web does (web/dreamer.js). So both dream the same way.
 
 A net starts from an empty screen and fills it in a few passes. In each it picks a colour and a character for every cell, keeps some and hides the rest again.
@@ -25,7 +25,7 @@ def chars_of(name):
 
 class Net:
     """A net in onnxruntime. NAME.onnx: from characters and colours to what it saw, and its odds for the 256 colours. NAME.ch.onnx: from what it saw and
-    the colours chosen to its odds for the characters."""
+    the colours chosen to its odds for the characters, in the cells asked about."""
     def __init__(s, name):
         import onnxruntime as ort
         o = ort.SessionOptions()
@@ -37,8 +37,8 @@ class Net:
         x, col = s.a.run(None, {"c": c[None].astype("i8"), "k": k[None].astype("i8")})
         return x, col[0]
 
-    def say(s, x, k):
-        return s.b.run(None, {"x": x, "k": k[None].astype("i8")})[0][0]
+    def say(s, x, k, at):
+        return s.b.run(None, {"x": x, "k": k[None].astype("i8"), "at": at.astype("i8")})[0]
 
 
 def net(name):
@@ -60,9 +60,6 @@ def run(asking):
 class Chance:
     def __init__(s, seed):
         s.g = np.random.default_rng(seed)
-
-    def exponential(s, shape):
-        return s.g.standard_exponential(shape, "f4")
 
     def rand(s, shape):
         return s.g.random(shape, "f4")
@@ -130,34 +127,51 @@ def dream(r, name, seed, held=None, watch=None, chance=None):
         lean -= r["shun"][1] * np.isin(PAPER, r["shun"][0])[:, None, None]
     turn, half = r.get("twin") == "mirror", np.arange(W)[None].repeat(H, 0) < W // 2
 
-    def colours(c, k, t):
+    lean, lch, over = lean.reshape(256, -1), lch.reshape(V, -1), np.arange(H * W).reshape(H, W)[:, ::-1].ravel()
+
+    def colours(c, k, t, at):
+        """The odds for the colours of the cells `at`, and a function for those of their characters. Only these cells are worked out: it is most of the time."""
         x, l = yield "see", name, c, k
+        l0 = l.reshape(256, -1)
+        lb = None
         if older:
             b, lb = yield "see", older, c, k
-            l = l + g * np.clip(l - lb, -4, 4)
+            lb = lb.reshape(256, -1)
+
+        def of(q):
+            v = l0[:, q]
+            if older:
+                v = v + g * np.clip(v - lb[:, q], -4, 4)
+            return v + lean[:, q] if t < 1 else v
 
         def letters(nk):
-            q = yield "say", name, x, nk
+            q = yield "say", name, x, nk, at
             if older:
-                q = q + g * np.clip(q - (yield "say", older, b, nk), -4, 4)
-            return q + lch + eye.letters(nk) if eye else q + lch
-        if t < 1:
-            l = l + lean
-        return (l + l[:, :, ::-1]) / 2 if turn else l, letters
+                q = q + g * np.clip(q - (yield "say", older, b, nk, at), -4, 4)
+            q = q + lch[:, at]
+            return q + eye.letters(nk, at) if eye else q
+        return (of(at) + of(over[at])) / 2 if turn else of(at), letters
 
     def draw(l, heat):
-        return (l / heat - np.log(np.maximum(dice.exponential(l.shape), 1e-30))).argmax(0)
+        l = l / heat
+        up = np.exp(l - l.max(0)).cumsum(0)
+        return (up < dice.rand(l.shape[1:]) * up[-1]).sum(0).clip(0, len(l) - 1)
+
+    def put(old, at, new):
+        v = old.ravel().copy()
+        v[at] = new
+        return v.reshape(old.shape)
 
     def go(c, k, hid, passes, cool, t0=0.):
         n0 = int(hid.sum())
         c, k = np.where(hid, V, c), np.where(hid, 256, k)
         for p in range(passes):
-            l, letters = yield from colours(c, k, t0 + (1 - t0) * p / passes)
-            nk = draw(l, r["hc"] * cool)
+            at = hid.ravel().nonzero()[0]
+            l, letters = yield from colours(c, k, t0 + (1 - t0) * p / passes, at)
+            nk = put(np.minimum(k, 255), at, draw(l, r["hc"] * cool))
             if turn:
-                nk = np.where(half, nk, nk[:, ::-1])
-            nk = np.where(hid, nk, np.minimum(k, 255))
-            nc = np.where(hid, draw((yield from letters(nk)), r["hh"] * cool), np.minimum(c, V - 1))
+                nk = np.where(hid & ~half, nk[:, ::-1], nk)
+            nc = put(np.minimum(c, V - 1), at, draw((yield from letters(nk)), r["hh"] * cool))
             left = int(n0 * np.cos((p + 1) / passes * np.pi / 2))
             key = np.where(hid, dice.rand(hid.shape), 9.)
             if turn:
@@ -173,9 +187,10 @@ def dream(r, name, seed, held=None, watch=None, chance=None):
         c, k, hid = np.where(m, np.searchsorted(chars, hc).clip(0, V - 1), c), np.where(m, hp.astype("i8") * 16 + hi, k), ~m
     c, k = yield from go(c, k, hid, r["passes"], 1.)
     for _ in range(r["rereads"]):
-        l, letters = yield from colours(c, k, 1.)
+        l, letters = yield from colours(c, k, 1., np.arange(H * W))
         soft = lambda v: v - np.log(np.exp(v - v.max(0)).sum(0)) - v.max(0)
-        s = np.take_along_axis(soft(l), k[None], 0)[0] + np.take_along_axis(soft((yield from letters(k))), c[None], 0)[0]
+        s = np.take_along_axis(soft(l), k.reshape(1, -1), 0)[0] + np.take_along_axis(soft((yield from letters(k))), c.reshape(1, -1), 0)[0]
+        s = s.reshape(H, W)
         if turn:
             s = np.where(half, s, s[:, ::-1])
         if m is not None:
@@ -191,6 +206,6 @@ def doubt(cells, name="desks"):
     chars = chars_of(name)
     c, k = np.searchsorted(chars, cells["ch"]).clip(0, len(chars) - 1), cells["paper"].astype("i8") * 16 + cells["ink"]
     x, col = yield "see", name, c, k
-    s = np.pad(-np.take_along_axis(col, k[None], 0)[0] - np.take_along_axis((yield "say", name, x, k), c[None], 0)[0], 1)
+    s = np.pad(-np.take_along_axis(col, k[None], 0)[0] - np.take_along_axis((yield "say", name, x, k, np.arange(H * W)), c.reshape(1, -1), 0).reshape(H, W), 1)
     s = sum(s[a:a + H, b:b + W] for a in range(3) for b in range(3)) / 9
     return s.argsort(None).argsort().reshape(s.shape) / s.size

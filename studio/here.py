@@ -131,8 +131,9 @@ async def dreams(raw, ask, tell, stopped):
                     r = await ask("see", q[1], ints(q[2]), ints(q[3]))
                     a = r[0], np.asarray(r[1].to_py(), "f4").reshape(256, 50, 80)      # what it saw stays with JavaScript
                 else:
-                    r = await ask("say", q[1], q[2], ints(q[3]))
-                    a = np.asarray(r.to_py(), "f4").reshape(-1, 50, 80)
+                    at = np.resize(q[4], -(-len(q[4]) // 500) * 500)                        # by the 500, so the graphics chip meets few sizes
+                    r = await ask("say", q[1], q[2], ints(q[3]), ints(at))
+                    a = np.asarray(r.to_py(), "f4").reshape(-1, len(at))[:, :len(q[4])]
                 q = asking.send(a)
         except StopIteration as e:
             return e.value

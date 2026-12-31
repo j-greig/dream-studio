@@ -50,18 +50,16 @@ class Eye:
 
     def colours(s):
         """[256 colours, rows, columns]: what each ink and paper is worth, whatever the character."""
-        out = np.empty((256, s.H * s.W), "f4")
-        for p in range(16):
-            for i in range(16):
-                v = s.push * (s.ink[:, :, i] + s.paper[:, :, p])
-                low = v.min(1)
-                out[p * 16 + i] = np.log(np.exp(low[:, None] - v).mean(1)) - low
-        return out.reshape(256, s.H, s.W)
+        a, b = (s.push * v.astype("f8") for v in (s.ink, s.paper))                      # [cells, characters, 16]; ink and paper add up, so their odds multiply
+        la, lb = a.min(1), b.min(1)
+        odds = np.exp(lb[:, None] - b).transpose(0, 2, 1) @ np.exp(la[:, None] - a)      # [cells, papers, inks]
+        out = np.log(np.maximum(odds / a.shape[1], 1e-300)) - lb[:, :, None] - la[:, None]
+        return out.reshape(-1, 256).T.reshape(256, s.H, s.W).astype("f4")
 
-    def letters(s, k):
-        """[characters, rows, columns]: what each character is worth once the colours k are chosen."""
-        at, k = np.arange(s.H * s.W), k.ravel()
-        return (-s.push * (s.ink[at, :, k & 15] + s.paper[at, :, k >> 4])).T.reshape(-1, s.H, s.W)
+    def letters(s, k, at):
+        """[characters, cells]: what each character is worth in the cells `at` once the colours k are chosen."""
+        k = k.ravel()[at]
+        return (-s.push * (s.ink[at, :, k & 15] + s.paper[at, :, k >> 4])).T
 
     def best(s, chars):
         """The nearest screen to the picture with no net at all: (ch, ink, paper)."""
