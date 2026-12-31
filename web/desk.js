@@ -40,7 +40,7 @@ let turn = ready;
 onmessage = ev => { const { id, verb, args } = ev.data; turn = turn.then(async () => {
   try {
     if (verb === 'forget') { clearTimeout(due); await kept; desk.forget(); await sync(false); return postMessage({ id, ok: true }); }
-    if (verb === 'picture' && args.source && !looks) { await py.loadPackage('opencv-python', { messageCallback() { } }).catch(() => { }); looks = true; }      // only for finding a face
+    if (verb === 'picture' && args.source && !looks && !LIGHT) { await py.loadPackage('opencv-python', { messageCallback() { } }).catch(() => { }); looks = true; }      // only for finding a face; too big for a phone
     const a = py.toPy(args); let r = desk.call(verb, a); a.destroy();
     let file; if (['save', 'film', 'monodraw'].includes(verb)) { const t = desk.file(r), [name, raw] = t; r = name; file = { name, raw: raw.toJs() }; raw.destroy(); t.destroy(); }
     if (r?.toJs) { const v = r.toJs({ dict_converter: Object.fromEntries }); r.destroy(); r = v; }

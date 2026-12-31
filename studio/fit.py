@@ -43,26 +43,37 @@ class Eye:
         h, w = f.shape[0] // H, f.shape[1] // W
         q = f.reshape(H, h, W, w).transpose(0, 2, 1, 3).reshape(H * W, h * w)
         s.H, s.W, s.push = H, W, push
-        far = np.where((q >= 0)[..., None], FAR[np.maximum(0, q)], 0) / (h * w)
-        cover = dots(chars).reshape(len(chars), h, 16 // h, w, 8 // w).mean((2, 4)).reshape(len(chars), -1)
-        s.ink = np.einsum("gn,cnk->cgk", cover, far, optimize=True).astype("f4")
-        s.paper = far.sum(1)[:, None].astype("f4") - s.ink
+        s.far = np.where((q >= 0)[..., None], FAR[np.maximum(0, q)], 0).astype("f4") / (h * w)                     # [cells, dots, 16 colours]
+        s.cover = dots(chars).reshape(len(chars), h, 16 // h, w, 8 // w).mean((2, 4)).reshape(len(chars), -1)      # [characters, dots]: how much of a dot is ink
+        s.all = s.far.sum(1)
+
+    def parts(s, some=200):
+        """A few cells at a time, because all of them at once would fill a phone: (which, [cells, characters, 16] as ink, the same as paper)."""
+        for a in range(0, len(s.far), some):
+            ink = np.matmul(s.cover, s.far[a:a + some])
+            yield slice(a, a + some), ink, s.all[a:a + some, None] - ink
 
     def colours(s):
         """[256 colours, rows, columns]: what each ink and paper is worth, whatever the character."""
-        a, b = (s.push * v.astype("f8") for v in (s.ink, s.paper))                      # [cells, characters, 16]; ink and paper add up, so their odds multiply
-        la, lb = a.min(1), b.min(1)
-        odds = np.exp(lb[:, None] - b).transpose(0, 2, 1) @ np.exp(la[:, None] - a)      # [cells, papers, inks]
-        out = np.log(np.maximum(odds / a.shape[1], 1e-300)) - lb[:, :, None] - la[:, None]
-        return out.reshape(-1, 256).T.reshape(256, s.H, s.W).astype("f4")
+        out = np.empty((s.H * s.W, 256), "f4")
+        for which, ink, paper in s.parts():
+            a, b = s.push * ink.astype("f8"), s.push * paper.astype("f8")                # ink and paper add up, so their odds multiply
+            la, lb = a.min(1), b.min(1)
+            odds = np.exp(lb[:, None] - b).transpose(0, 2, 1) @ np.exp(la[:, None] - a)  # [cells, papers, inks]
+            out[which] = (np.log(np.maximum(odds / a.shape[1], 1e-300)) - lb[:, :, None] - la[:, None]).reshape(-1, 256)
+        return out.T.reshape(256, s.H, s.W)
 
     def letters(s, k, at):
         """[characters, cells]: what each character is worth in the cells `at` once the colours k are chosen."""
         k = k.ravel()[at]
-        return (-s.push * (s.ink[at, :, k & 15] + s.paper[at, :, k >> 4])).T
+        ink, paper = s.far[at, :, k & 15], s.far[at, :, k >> 4]                          # [cells, dots]
+        return -s.push * (s.cover @ (ink - paper).T + paper.sum(1))
 
     def best(s, chars):
         """The nearest screen to the picture with no net at all: (ch, ink, paper)."""
-        g = (s.ink.min(2) + s.paper.min(2)).argmin(1)
-        at = np.arange(s.H * s.W)
-        return tuple(v.reshape(s.H, s.W) for v in (np.asarray(chars, "u4")[g], s.ink[at, g].argmin(1).astype("u1"), s.paper[at, g].argmin(1).astype("u1")))
+        out = []
+        for _, ink, paper in s.parts():
+            g = (ink.min(2) + paper.min(2)).argmin(1)
+            at = np.arange(len(g))
+            out.append((np.asarray(chars, "u4")[g], ink[at, g].argmin(1).astype("u1"), paper[at, g].argmin(1).astype("u1")))
+        return tuple(np.concatenate(v).reshape(s.H, s.W) for v in zip(*out))
