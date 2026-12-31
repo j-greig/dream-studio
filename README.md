@@ -58,7 +58,7 @@ python3 build.py           # writes ./site, a folder of plain files
 python3 build.py serve     # the same, then serves it at http://127.0.0.1:8590
 ```
 
-Any static host will do. `site/_headers` (read by Cloudflare Pages and Netlify) sets the two headers that let a browser use several processor cores. Browsers with WebGPU use the graphics chip: a dream takes about 5 seconds on a MacBook Air. Without one it takes longer, about 18 seconds on a four-core machine. Safari always uses the processor, because of [a bug in how it handles the graphics version of the library](https://webkit.org/b/304810).
+Any static host will do. `site/_headers` (read by Cloudflare Pages and Netlify) sets the two headers that let a browser use several processor cores. Browsers with WebGPU use the graphics chip: a dream takes about 5 seconds on a MacBook Air. Without one it takes longer, about 18 seconds on a four-core machine. iPhones, iPads and Safari before version 27 use the processor, because of [a bug in how Safari handles the graphics version of the library](https://webkit.org/b/304810).
 
 Pyodide and ONNX Runtime Web are loaded from the jsDelivr CDN. If you type `@name`, your browser asks unavatar.io for that person's X picture.
 

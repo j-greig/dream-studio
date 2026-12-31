@@ -2,8 +2,9 @@
 // good one, otherwise on the processor. ?one: with a single thread, for a browser that could not manage more. ?light: a phone, which holds one net at a time.
 import { ORT } from './where.js';
 const has = w => new URLSearchParams(location.search).has(w), ONE = has('one'), LIGHT = has('light');
-// Safari 26 fills its memory while it compiles the graphics-chip version of the library, until the page dies (webkit.org/b/304810): the processor there
-const SAFARI = /AppleWebKit/.test(navigator.userAgent) && !/Chrom(e|ium)\//.test(navigator.userAgent);
+// Safari 26 fills its memory while it compiles the graphics-chip version of the library, until the page dies (webkit.org/b/304810): the processor there, and on
+// every iPhone and iPad. Safari 27 on a Mac was seen to manage, and twice as fast.
+const UA = navigator.userAgent, SAFARI = /AppleWebKit/.test(UA) && !/Chrom(e|ium)\//.test(UA) && (LIGHT || !(+UA.match(/Version\/(\d+)/)?.[1] >= 27));
 const note = words => postMessage({ note: words }), nets = {}, seen = {}; let ort, chip = false;
 
 // A file with the bytes counted aloud, kept in this browser so it is fetched once
