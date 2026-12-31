@@ -4,7 +4,7 @@ Dream Studio is a drawing program with a small neural net inside. You draw a rou
 
 ![A bad drawing of a face, and five dreams of it](pictures/drawing.png)
 
-It runs in a web page. The nets, and the Python that steers them, run in your own browser, so the pictures you bring are not sent to a server. The first visit fetches about 75 MB.
+You can use it at **[dreamstudio.wibandwob.com](https://dreamstudio.wibandwob.com)**. The nets, and the Python that steers them, run in your own browser, so the pictures you bring are not sent to a server. The first visit fetches about 75 MB.
 
 It also runs on your own computer, where a script or an AI agent can use it.
 
