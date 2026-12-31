@@ -1,7 +1,10 @@
-// The dreamer: the nets, and Python to steer them, in a worker of their own. One dream at a time. On the graphics chip when the browser offers one.
-import { python, ORT } from './where.js';
-const note = words => postMessage({ note: words }), tick = () => new Promise(r => { const c = new MessageChannel(); c.port1.onmessage = r; c.port2.postMessage(0); });
-const nets = {}, seen = {}, todo = []; let py, ort, here, stop = false, busy = false, chip = false, spent = 0;
+// The nets, in a worker of their own. The desk (desk.js) asks what a net sees and what it says; nothing else happens here. On the graphics chip when there is a
+// good one, otherwise on the processor. ?one: with a single thread, for a browser that could not manage more. ?light: a phone, which holds one net at a time.
+import { ORT } from './where.js';
+const has = w => new URLSearchParams(location.search).has(w), ONE = has('one'), LIGHT = has('light');
+// Safari 26 fills its memory while it compiles the graphics-chip version of the library, until the page dies (webkit.org/b/304810): the processor there
+const SAFARI = /AppleWebKit/.test(navigator.userAgent) && !/Chrom(e|ium)\//.test(navigator.userAgent);
+const note = words => postMessage({ note: words }), nets = {}, seen = {}; let ort, chip = false;
 
 // A file with the bytes counted aloud, kept in this browser so it is fetched once
 async function fetched(name, words) {
@@ -12,37 +15,34 @@ async function fetched(name, words) {
   const b = new Uint8Array(n); let at = 0; for (const p of parts) { b.set(p, at); at += p.length; }
   try { await store?.put(url, new Response(b)); } catch { } return b;
 }
+async function drop(name) { const n = await nets[name]?.catch(() => { }); seen[name]?.dispose(); delete seen[name]; delete nets[name]; await n?.a.release(); await n?.b.release(); }
 async function net(name) {
+  if (LIGHT) for (const k in nets) if (k !== name) await drop(k);
   return nets[name] ??= (async () => {
-    const how = o => ort.InferenceSession.create(o.f, { executionProviders: chip ? ['webgpu', 'wasm'] : ['wasm'], logSeverityLevel: 3, ...(o.out ? { preferredOutputLocation: o.out } : {}) });
-    const [a, b] = [await fetched(name + '.onnx', `fetching the ${name} net`), await fetched(name + '.ch.onnx')]; note(`waking the ${name} net`);
-    const s = { a: await how({ f: a, out: chip ? { x: 'gpu-buffer', col: 'cpu' } : undefined }), b: await how({ f: b }) }; note(''); return s;
+    const how = (f, out) => ort.InferenceSession.create(f, { executionProviders: chip ? ['webgpu', 'wasm'] : ['wasm'], logSeverityLevel: 3, ...(out ? { preferredOutputLocation: out } : {}) });
+    let a = await fetched(name + '.onnx', `fetching the ${name} net`); const b = await fetched(name + '.ch.onnx'); note(`waking the ${name} net`);
+    const s = { a: await how(a, chip ? { x: 'gpu-buffer', col: 'cpu' } : undefined) }; a = null; s.b = await how(b); note(''); return s;
   })().catch(e => { delete nets[name]; throw e; });
 }
 const screen = a => new ort.Tensor('int64', a, [1, 50, 80]);
-async function ask(...q) { const t = performance.now(); try { return await asked(...q); } finally { spent += performance.now() - t; } }
-async function asked(what, name, x, y, at) {
-  await tick(); const n = await net(name);                          // a tick, so that a stop can come through
-  if (what === 'see') { const r = await n.a.run({ c: screen(x), k: screen(y) }); seen[name]?.dispose(); seen[name] = r.x; return [r.x, r.col.data]; }
-  return (await n.b.run({ x, k: screen(y), at: new ort.Tensor('int64', at, [at.length]) })).ch.data;
-}
-async function work() {
-  if (busy) return; busy = true;
-  while (todo.length) { stop = false; spent = 0; const t = performance.now(), raw = py.toPy(todo.shift()); await here.dreams(raw, ask, m => { const b = m.toJs(); postMessage(b, [b.buffer]); }, () => stop); raw.destroy(); console.debug(`dreamt for ${((performance.now() - t) / 1e3).toFixed(1)} s, ${(spent / 1e3).toFixed(1)} of it in the nets${chip ? ', on the graphics chip' : ''}`); }
-  busy = false;
+async function ask(what, name, x, y, at) {
+  const n = await net(name);
+  if (what === 'see') { const r = await n.a.run({ c: screen(x), k: screen(y) }); seen[name]?.dispose(); seen[name] = r.x; return r.col.data; }
+  return (await n.b.run({ x: seen[name], k: screen(y), at: new ort.Tensor('int64', at, [at.length]) })).ch.data;
 }
 // Some graphics chips are only software: slower than the processor by far. The first look also warms the chip up.
-async function quick() {
-  note('warming up'); let t = 0; try { for (let i = 0; i < 2; i++) { t = performance.now(); await ask('see', 'desks', new BigInt64Array(4000), new BigInt64Array(4000)); t = performance.now() - t; if (t > 8000) break; } } catch (e) { console.warn('the graphics chip would not', e); t = 1e9; }
-  note(''); if (t > 700) { chip = false; for (const k in seen) { seen[k].dispose(); delete seen[k]; } (await nets.desks).a.release(); delete nets.desks; await net('desks'); }
+async function quick(name) {
+  note('warming up'); let t = 0; try { for (let i = 0; i < 2; i++) { t = performance.now(); await ask('see', name, new BigInt64Array(4000), new BigInt64Array(4000)); t = performance.now() - t; if (t > 8000) break; } } catch (e) { console.warn('the graphics chip would not', e); t = 1e9; }
+  note(''); if (t > 700) { await drop(name); chip = false; }
 }
-const STOP = m => m.length < 12;                                     // the desk's None, pickled
-onmessage = ev => { if (STOP(ev.data)) { stop = true; return; } todo.push(ev.data); if (here) work(); };
-
-(async () => {
-  const gpu = await navigator.gpu?.requestAdapter().catch(() => null); chip = !!gpu && !gpu.isFallbackAdapter && !gpu.info?.isFallbackAdapter;
-  ort = await import(ORT + (chip ? 'ort.webgpu.min.mjs' : 'ort.wasm.min.mjs')); ort.env.wasm.wasmPaths = ORT; ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.min(8, navigator.hardwareConcurrency || 1) : 1;
-  py = await python(['numpy', 'pillow'], () => { }); here = py.pyimport('here');
-  await net('desks'); if (chip) await quick(); await net('bigger');
-  const b = py.runPython("import pickle; pickle.dumps(('ready', None, None))"), r = b.toJs(); b.destroy(); postMessage(r); work();
-})().catch(e => postMessage({ broken: 'the nets could not be woken: ' + String(e.message).trim().split('\n').pop() }));
+const short = e => String(e?.message || e).trim().split('\n').pop().slice(0, 200);
+let turn = (async () => {
+  const gpu = SAFARI || ONE ? null : await navigator.gpu?.requestAdapter().catch(() => null); chip = !!gpu && !gpu.isFallbackAdapter && !gpu.info?.isFallbackAdapter;
+  note('fetching the engine'); ort = await import(ORT + (chip ? 'ort.webgpu.min.mjs' : 'ort.wasm.min.mjs')); ort.env.wasm.wasmPaths = ORT;
+  ort.env.wasm.numThreads = !ONE && self.crossOriginIsolated ? Math.min(LIGHT ? 4 : 8, navigator.hardwareConcurrency || 1) : 1;
+  const first = LIGHT ? ['small'] : ['desks', 'bigger'];
+  if (chip) await quick(first[0]); for (const n of first) await net(n);
+  await ask('see', first[0], new BigInt64Array(4000), new BigInt64Array(4000));                          // so that `ready` is true
+  postMessage({ ready: chip ? 'chip' : ort.env.wasm.numThreads });
+})(); turn.catch(e => postMessage({ broken: short(e) }));
+onmessage = ({ data: { id, q } }) => { turn = turn.catch(() => { }).then(async () => { try { const a = (await ask(...q)).slice(); postMessage({ id, a }, [a.buffer]); } catch (e) { postMessage({ id, error: short(e) }); } }); };

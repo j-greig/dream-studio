@@ -4,7 +4,7 @@ Dream Studio is a drawing program with a small neural net inside. You draw a rou
 
 ![A bad drawing of a face, and five dreams of it](pictures/drawing.png)
 
-You can use it at **[dreamstudio.wibandwob.com](https://dreamstudio.wibandwob.com)**. The nets, and the Python that steers them, run in your own browser, so the pictures you bring are not sent to a server. The first visit fetches about 75 MB.
+You can use it at **[dreamstudio.wibandwob.com](https://dreamstudio.wibandwob.com)**. The nets, and the Python that steers them, run in your own browser, so the pictures you bring are not sent to a server. The first visit fetches about 60 MB, or 20 MB on a phone, which gets the smallest net.
 
 It also runs on your own computer, where a script or an AI agent can use it.
 
@@ -58,7 +58,7 @@ python3 build.py           # writes ./site, a folder of plain files
 python3 build.py serve     # the same, then serves it at http://127.0.0.1:8590
 ```
 
-Any static host will do. `site/_headers` (read by Cloudflare Pages and Netlify) sets the two headers that let a browser use several processor cores. Browsers with WebGPU use the graphics chip: a dream takes about 5 seconds on a MacBook Air. Without one it takes longer, about 18 seconds on a four-core machine.
+Any static host will do. `site/_headers` (read by Cloudflare Pages and Netlify) sets the two headers that let a browser use several processor cores. Browsers with WebGPU use the graphics chip: a dream takes about 5 seconds on a MacBook Air. Without one it takes longer, about 18 seconds on a four-core machine. Safari always uses the processor, because of [a bug in how it handles the graphics version of the library](https://webkit.org/b/304810).
 
 Pyodide and ONNX Runtime Web are loaded from the jsDelivr CDN. If you type `@name`, your browser asks unavatar.io for that person's X picture.
 
@@ -70,7 +70,7 @@ A net is given a screen with some or all of its cells hidden. It says how likely
 |---|---|
 | `studio/` | The Python: `think.py` dreams, `engine.py` turns a drawing into a request, `serve.py` is the desk and its commands, `here.py` runs the same desk in a browser |
 | `page/` | The page, used by both versions |
-| `web/` | What only the website needs: two web workers and the link between them |
+| `web/` | What only the website needs: two web workers (the desk and the nets) and the link to them |
 | `nets/` | The nets, as ONNX files |
 | `tests/` | `python3 studio/test_studio.py` tries every command; `tests/web.js` does the same in a browser |
 

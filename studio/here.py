@@ -1,5 +1,5 @@
 """The studio inside a web page. The same desk and the same verbs as serve.py, in Python that runs in the visitor's own browser (Pyodide); the dreaming is
-done by a second worker beside it. Nothing is sent anywhere. web/desk.js is the other half of this file.
+steered here and done by a second worker that holds the nets. Nothing is sent anywhere. web/desk.js is the other half of this file.
 
 `out` hands messages to JavaScript: out.page(text), out.dreamer(bytes), out.later(id, ms).
 """
@@ -33,12 +33,14 @@ class Later:
 
 
 class Here(Studio):
-    def __init__(s, out):
+    def __init__(s, out, light=False):
         s.out, s.at_, s.n_, s.share_ = out, {}, 0, 0
         s.fresh()
         s.many, s.at = 1, [None]
         s.fetch_out()
         s.hands = [(None, Line(out))]
+        if light:                                                 # a phone: the net that is quick to fetch and to run
+            s.nets = ["small"] * len(s.nets)
 
     def shout(s, d):
         s.out.page(json.dumps(d))
@@ -108,14 +110,15 @@ def about():
     return json.dumps(dict(verbs={k: v for k, v in serve.spec().items() if k not in SHELL_ONLY}, names=E.NAMES, ways=E.WAYS, nets=E.ABOUT, dials=E.DIALS, looks=[C.AS_IS, *C.LOOKS], turns=C.TURNS, heads=E.heads(), online=True))
 
 
-# ---- in the second worker
+# ---- dreaming, between the desk's other work
 
 class Stopped(Exception):
     pass
 
 
-async def dreams(raw, ask, tell, stopped):
-    """Answer one message of the desk's. ask(what, net, ...) is JavaScript running a net; tell(bytes) goes back to the desk."""
+async def dreams(raw, ask, tell, stopped, light=False):
+    """Answer one message of the desk's. ask(what, net, ...) is JavaScript running a net; tell(bytes) goes back to the desk.
+    light: on a phone one net dreams alone, without the push away from the older one."""
     from pyodide.ffi import to_js
     kind, n, x = pickle.loads(raw)
     say = lambda *m: tell(pickle.dumps(m))
@@ -129,19 +132,21 @@ async def dreams(raw, ask, tell, stopped):
                     raise Stopped
                 if q[0] == "see":
                     r = await ask("see", q[1], ints(q[2]), ints(q[3]))
-                    a = r[0], np.asarray(r[1].to_py(), "f4").reshape(256, 50, 80)      # what it saw stays with JavaScript
+                    a = None, np.asarray(r.to_py(), "f4").reshape(256, 50, 80)          # what it saw stays with the net
                 else:
                     at = np.resize(q[4], -(-len(q[4]) // 500) * 500)                        # by the 500, so the graphics chip meets few sizes
-                    r = await ask("say", q[1], q[2], ints(q[3]), ints(at))
+                    r = await ask("say", q[1], None, ints(q[3]), ints(at))
                     a = np.asarray(r.to_py(), "f4").reshape(-1, len(at))[:, :len(q[4])]
                 q = asking.send(a)
         except StopIteration as e:
             return e.value
     try:
         if kind == "doubt":
-            return say("doubt", n, await run(think.doubt(x)))
+            return say("doubt", n, await run(think.doubt(x, "small" if light else "desks")))
         jb = x["job"]
         chars = think.chars_of(jb["net"])
+        if light:
+            jb["recipe"]["guide"] = 0.
         say("done", n, await run(think.dream(jb["recipe"], jb["net"], jb["seed"], E.held(x["words"], x["base"], x["hole"], chars), lambda c, k, hid: say("step", n, serve.steps(chars, c, k, hid)))))
     except Stopped:
         say("stopped", n, None)

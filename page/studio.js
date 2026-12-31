@@ -194,7 +194,7 @@ async function earlier() {                                          // the last 
     if (thumbs[n]) stain(c, thumbs[n]); else ask('papers', { what: '#' + n }).then(r => { if (r) stain(c, thumbs[n] = r); }); return row(e, 5 * (i / 5 | 0), 8 * (i % 5)); }));
 }
 function dialled() {
-  const busy = S.busy, word = !S.ready ? 'WAKING THE NETS' : busy ? 'STOP' : cells[0] && !S.sketched ? 'DRIFT' : 'DREAM', l = Math.floor((22 - word.length) / 2);
+  const busy = S.busy, mb = loading.match(/\d+ of \d+ MB/), word = !S.ready ? FAR && LINK.dead ? "THE NETS WON'T WAKE" : mb ? 'FETCHING ' + mb[0].toUpperCase() : 'WAKING THE NETS' : busy ? 'STOP' : cells[0] && !S.sketched ? 'DRIFT' : 'DREAM', l = Math.floor((22 - word.length) / 2);
   const go = $('#go'); go.innerHTML = '┌' + '─'.repeat(22) + '┐\n│' + ' '.repeat(l) + word + ' '.repeat(22 - l - word.length) + '│\n└' + '─'.repeat(22) + '┘'; go.className = 'big' + (busy ? ' busy' : ''); go.disabled = !S.ready;
   $('#live').innerHTML = T.hot((S.live ? '[■]' : '[ ]') + ' ~l~ive'); $('#seed').textContent = 'seed ' + S.seed;
   const one = (all, mixed) => new Set(all).size === 1 ? all[0] : mixed;
@@ -305,15 +305,16 @@ async function film(i) { const p = await ask('film', { what: String(i), show: !F
 // The camera, already in the sixteen colours; Space or a click takes it
 async function camera() {
   if (document.querySelector('.over')) return; let cam; try { cam = await navigator.mediaDevices.getUserMedia({ video: { width: 1280, height: 720, facingMode: 'user' } }); } catch (e) { return say('no camera: ' + (e.name === 'NotAllowedError' ? 'the browser was told not to' : e.message), true); }
-  const v = document.createElement('video'); v.srcObject = cam; v.muted = true; v.playsInline = true; await v.play();
+  const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.style.cssText = 'position:fixed;left:0;top:0;width:2px;height:2px;opacity:.01;pointer-events:none'; document.body.append(v); v.srcObject = cam;      // on the page, or an iPhone never fills it
+  try { await v.play(); } catch (e) { cam.getTracks().forEach(t => t.stop()); v.remove(); return say('the camera would not start: ' + e.message, true); }
   const c = document.createElement('canvas'), x = c.getContext('2d', { willReadFrequently: true }); c.width = 160; c.height = 100; Object.assign(c.style, { width: '320px', height: '400px', display: 'block', imageRendering: 'pixelated', cursor: 'pointer' });
   const crop = (x, w, h) => { const vw = v.videoWidth, vh = v.videoHeight, k = Math.min(vw, vh * .8); x.save(); x.translate(w, 0); x.scale(-1, 1); x.drawImage(v, (vw - k) / 2, (vh - k / .8) / 2, k, k / .8, 0, 0, w, h); x.restore(); };
   const near = new Uint8Array(4096), rgb = INKS.map(h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16))); for (let i = 0; i < 4096; i++) { const p = [i >> 8, i >> 4 & 15, i & 15].map(v => v * 17), m = (p[0] + p[1] + p[2]) / 3; let best = 1e9; rgb.forEach((q, n) => { const d = q.reduce((a, v, j) => a + (v - Math.max(0, Math.min(255, m + (p[j] - m) * 1.7))) ** 2 * [3, 4, 2][j], 0); if (d < best) { best = d; near[i] = n; } }); }
   let on = true; const tick = () => { if (!on) return; crop(x, 160, 100); const im = x.getImageData(0, 0, 160, 100), a = im.data, px = new Uint32Array(a.buffer), map = S.colours && S.colours.look !== 'as it is' ? S.colours.looks[S.colours.look] : null;
     for (let i = 0; i < 16000; i++) { const n = near[(a[i * 4] >> 4) << 8 | (a[i * 4 + 1] >> 4) << 4 | a[i * 4 + 2] >> 4]; px[i] = RGB[map ? parseInt(map[n], 16) : n]; } x.putImageData(im, 0, 0); requestAnimationFrame(tick); };
-  let close; const stop = () => { on = false; cam.getTracks().forEach(t => t.stop()); removeEventListener('keydown', key, true); }, take = () => { if (!on) return; const f = document.createElement('canvas'); f.width = 800; f.height = 1000; crop(f.getContext('2d'), 800, 1000); stop(); close(); dreamOver(f.toDataURL('image/jpeg', .92)); };
+  let close; const stop = () => { on = false; cam.getTracks().forEach(t => t.stop()); v.remove(); removeEventListener('keydown', key, true); }, take = () => { if (!on) return; const f = document.createElement('canvas'); f.width = 800; f.height = 1000; crop(f.getContext('2d'), 800, 1000); stop(); close(); dreamOver(f.toDataURL('image/jpeg', .92)); };
   const key = ev => { if (ev.key === ' ' || ev.key === 'Enter') { ev.preventDefault(); ev.stopPropagation(); take(); } else if (ev.key === 'Escape') stop(); };
-  addEventListener('keydown', key, true); close = T.dialog('The camera', 42, 29, o => { o.append(c, row(b('  Space  take it  ', take), 26, 11)); }); c.onclick = take;
+  addEventListener('keydown', key, true); close = T.dialog('The camera', 42, 29, o => { o.append(c, row(b(FAR && LINK.phone ? '    take it      ' : '  Space  take it  ', take), 26, 11)); }); c.onclick = take;
   new MutationObserver((_, m) => { if (!c.isConnected) { stop(); m.disconnect(); } }).observe(document.body, { childList: true }); tick();
 }
 async function compare() { await ask('way', { slot: 0, way: 'close' }); await ask('net', { net: 'each' }); ask('dream'); }
@@ -362,9 +363,9 @@ let loading = '';
 // On the website: what is being fetched, in a box until there is a desk, then in the bar at the bottom
 function booting() {
   const o = T.el('div'), w = Math.min(50, T.size()[0] - 2); let n = 0, bad = ''; o.id = 'boot'; document.body.append(o); T.win(o, Math.max(0, Math.floor((T.size()[0] - w) / 2)), 8, w, 9, 'Dream Studio');
-  const tick = () => { if (S && !bad) { clearInterval(t); return o.remove(); } o.querySelector('.in').textContent = bad ? '\n ' + bad.match(new RegExp(`.{1,${w - 4}}( |$)`, 'g')).join('\n ') : '\n ' + (loading || 'one moment') + '\n\n ' + [...'░'.repeat(w - 4)].map((c, i) => (i - n + w * 9) % (w - 4) < 8 ? '█' : c).join('') + '\n\n It all runs in your browser.\n The first visit fetches 75 MB.'; n++; }, t = setInterval(tick, 90); tick();
-  LINK.note = words => { loading = words; if (S) status(); };
-  LINK.broken = words => { if (S) return say(words, true); bad = 'It did not start: ' + words; };
+  const tick = () => { if (S && !bad) { clearInterval(t); return o.remove(); } o.querySelector('.in').textContent = bad ? '\n ' + bad.match(new RegExp(`.{1,${w - 4}}( |$)`, 'g')).join('\n ') : '\n ' + (loading || 'one moment') + '\n\n ' + [...'░'.repeat(w - 4)].map((c, i) => (i - n + w * 9) % (w - 4) < 8 ? '█' : c).join('') + '\n\n It all runs in your browser.\n The first visit fetches ' + (LINK.phone ? 25 : 65) + ' MB.'; n++; }, t = setInterval(tick, 90); tick();
+  LINK.note = words => { loading = words; if (S) { status(); if (!S.ready) dialled(); } };
+  LINK.broken = words => { LINK.dead = true; if (S) { loading = words; say(words, true); return dialled(); } bad = 'It did not start: ' + words; };
 }
 const blank = s => draw(s, new Uint16Array(4000).fill(DOT), new Uint8Array(4000).fill(0x18));
 function heard(d) {
