@@ -1,0 +1,36 @@
+.wall { color: var(--c0); background: var(--c8); }
+#tools { --paper: var(--c7); --ink: var(--c0); --line: var(--c0); }
+#canvas { --paper: var(--c0); --line: var(--c7); }
+#canvas.peek { --line: var(--cd); --title: var(--cd); --title-ink: var(--c0); }
+.offer { --paper: var(--c1); --line: var(--cb); --ink: var(--cf); }
+.offer.hot { --line: var(--cd); --title: var(--cd); --title-ink: var(--c0); }
+#dials { --paper: var(--c3); --ink: var(--c0); --line: var(--cf); }
+#wait { --paper: var(--ce); --ink: var(--c0); --line: var(--c0); z-index: 5; }
+.offer canvas { object-fit: contain; }
+#canvas canvas { cursor: crosshair; touch-action: none; }
+.offer canvas { cursor: pointer; }
+@media (max-resolution: 1.5dppx) { .offer canvas, .half canvas { image-rendering: auto; } }
+#tools button { width: 96px; }
+#tools .half { width: 48px; }
+#tools .sw { width: 24px; }
+#tools .sw:hover, #tools .sw.on { background: var(--v); color: var(--i); }
+#tools .sw { background: var(--v); color: var(--i); }
+#dials .big { background: var(--cd); color: var(--c0); height: 48px; width: 192px; }
+#dials .big:hover { background: var(--cf); }
+#dials .big.busy { background: var(--ce); }
+#dials .hint { color: var(--c1); }
+#dials .past { color: var(--cf); }
+.offer .key { color: var(--ce); }
+.offer.hot .key { color: var(--c4); }
+#dials .look { width: 64px; height: 80px; background: var(--c0); overflow: hidden; }
+#dials .look canvas { display: block; width: 64px; height: 80px; image-rendering: auto; }
+#dials .look { touch-action: none; }
+#dials .look:hover canvas { box-shadow: inset 0 0 0 2px var(--cf); opacity: .85; }
+#dials .look.on { outline: 2px solid var(--cf); outline-offset: -2px; }
+#dials .look.on canvas { padding: 4px; }
+#dials [data-tab].on { background: var(--cf); color: var(--c0); }
+#dials .sw, .menu .sw { background: var(--v); color: var(--i); touch-action: none; }
+#dials .sw:hover, .menu .sw:hover { background: var(--v); color: var(--i); outline: 2px solid var(--cf); outline-offset: -2px; }
+#bar { width: 320px; height: 32px; }
+#bar .sw { height: 32px; cursor: grab; }
+[hidden] { display: none !important; }

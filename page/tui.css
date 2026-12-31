@@ -1,0 +1,38 @@
+/* A web page that is a text screen: one font, one size, one 8 x 16 cell. Everything starts on a cell and is whole cells wide and tall. */
+@font-face { font-family: "Cells"; src: url(font.woff2) format("woff2"); font-display: block; }
+:root { --c0: #000; --c1: #00a; --c2: #0a0; --c3: #0aa; --c4: #a00; --c5: #a0a; --c6: #a50; --c7: #aaa;
+        --c8: #555; --c9: #55f; --ca: #5f5; --cb: #5ff; --cc: #f55; --cd: #f5f; --ce: #ff5; --cf: #fff; }
+* { box-sizing: border-box; margin: 0; padding: 0; border: 0; border-radius: 0; }
+html, body { background: var(--c0); color: var(--c7); }
+body, input, button { font: 16px/16px "Cells", monospace; letter-spacing: 0; font-kerning: none; font-variant-ligatures: none; font-synthesis: none;
+  -webkit-font-smoothing: none; text-rendering: optimizeSpeed; -webkit-text-size-adjust: none; text-size-adjust: none; }
+.desk { position: relative; overflow: hidden; }
+.wall { position: absolute; left: 0; top: 0; white-space: pre; overflow: hidden; user-select: none; -webkit-user-select: none; }
+.bar { position: fixed; left: 0; right: 0; height: 16px; z-index: 50; background: var(--c7); color: var(--c0); white-space: pre; overflow: hidden; }
+.bar.low { bottom: 0; }
+b { font-weight: normal; }
+.key { color: var(--c4); }
+
+/* a window: .win at whole cells, .fr its frame in box characters, .in what is inside it */
+.win { position: absolute; white-space: pre; background: var(--paper); color: var(--ink); --paper: var(--c1); --ink: var(--cf); --line: var(--cf); }
+.win > .fr { position: absolute; inset: 0; color: var(--line); overflow: hidden; pointer-events: none; }
+.win > .fr button, .win > .fr .live { pointer-events: auto; }
+.win > .in { position: absolute; left: 8px; top: 16px; right: 8px; bottom: 16px; overflow: hidden; }
+.shade { position: absolute; background: var(--c0); }
+.win .t { background: var(--title, transparent); color: var(--title-ink, inherit); }
+
+button, .b { background: none; color: inherit; white-space: pre; cursor: pointer; height: 16px; display: inline-block; vertical-align: top; text-align: left; }
+button:hover, button:focus-visible, .on { background: var(--cf); color: var(--c0); outline: 0; }
+button:hover .key, .on .key { color: var(--c4); }
+button[disabled] { color: var(--c8); pointer-events: none; }
+.push { background: var(--c2); color: var(--c0); position: relative; }
+.row { display: block; height: 16px; white-space: pre; overflow: hidden; }
+input { background: var(--c1); color: var(--cf); height: 16px; outline: 0; caret-color: var(--ce); display: block; }
+input::selection { background: var(--cf); color: var(--c1); }
+
+.menu { position: fixed; z-index: 60; background: var(--c7); color: var(--c0); white-space: pre; }
+.menu button { display: block; width: 100%; }
+.menu button:hover, .menu button:focus-visible { background: var(--c2); color: var(--c0); }
+.over { position: fixed; inset: 0; z-index: 70; }
+.over .win { --paper: var(--c7); --ink: var(--c0); --line: var(--cf); }
+canvas { display: block; image-rendering: pixelated; }
