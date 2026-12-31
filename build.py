@@ -17,6 +17,9 @@ for n in CODE:
     shutil.copy(HERE / f"studio/{n}.py", OUT / "studio")
 shutil.copytree(HERE / "nets", OUT / "nets")
 page = (OUT / "index.html").read_text()
+card = {"og:title": "Dream Studio", "og:description": "Draw a rough face. Small neural nets in your browser dream it as a screen of text.", "og:image": "https://dreamstudio.wibandwob.com/title.png"}
+page = page.replace("<title>", "".join(f'<meta property="{k}" content="{v}">\n' for k, v in card.items()) + f'<meta name="description" content="{card["og:description"]}">\n<meta name="twitter:card" content="summary_large_image">\n<title>')
+shutil.copy(HERE / "pictures/title.png", OUT)
 (OUT / "index.html").write_text(page.replace('<script src="studio.js">', '<script src="link.js"></script>\n<script src="studio.js">'))
 print(OUT, f"{sum(f.stat().st_size for f in OUT.rglob('*') if f.is_file()) / 1e6:.0f} MB")
 
