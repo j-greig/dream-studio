@@ -9,7 +9,7 @@ const note = words => postMessage({ note: words }), nets = {}, seen = {}; let or
 
 // A file with the bytes counted aloud, kept in this browser so it is fetched once
 async function fetched(name, words) {
-  const url = new URL('nets/' + name, import.meta.url).href; let store; try { await caches.delete('nets-1'); store = await caches.open('nets-2'); const had = await store.match(url); if (had) return new Uint8Array(await had.arrayBuffer()); } catch { }
+  const url = new URL('/nets/' + name, location.origin).href; let store; try { await caches.delete('nets-1'); store = await caches.open('nets-2'); const had = await store.match(url); if (had) return new Uint8Array(await had.arrayBuffer()); } catch { }
   const r = await fetch(url); if (!r.ok) throw Error(`${name}: ${r.status}`);
   const all = +r.headers.get('content-length') || 0, parts = [], from = r.body.getReader(); let n = 0;
   for (;;) { const { done, value } = await from.read(); if (done) break; parts.push(value); n += value.length; if (words) note(`${words}, ${(n / 1e6).toFixed(0)}${all > n ? ' of ' + (all / 1e6).toFixed(0) : ''} MB`); }
