@@ -80,6 +80,8 @@ There are four. `desks` is the newest and is used unless you choose another. The
 
 They learned from screens of our own films and drawings made in [WibWob-DOS](https://github.com/j-greig/wibandwob-dos-tvision), a text-mode desktop. A few of those screens include ASCII art by other people, among them Joan Stark (jgs). We didn't check every screen for other people's work.
 
+A net can repeat a small drawing it has seen. In a test of 72 dreams, one that started from an empty canvas contained a tower by Joan Stark, line for line, without her initials. If you publish a dream and recognise something in it, please credit whoever drew it.
+
 ## Credits
 
 Made by James Greig and [Wib&Wob](https://wibandwob.com). The letters are from [GNU Unifont](https://unifoundry.com/unifont/) (SIL Open Font License 1.1). The paintings in the pictures above are in the public domain.
